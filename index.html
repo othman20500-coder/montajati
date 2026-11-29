@@ -110,8 +110,6 @@
   .stages li small{display:block;color:var(--muted);font-size:12.5px}
   .share{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .share button,.share a{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 12px;font-size:13.5px}
-  .legend{font-size:12.5px;color:var(--muted);margin-top:14px}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
 
   /* ===== العنوان في البطاقة، وزر المراسلة ===== */
   .host{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 16px 0}
@@ -277,14 +275,13 @@ const pill = s => { const [l,c]=ST[s]||ST.wip; return `<span class="pill" style=
 let toastT; const toast = m => { const t=document.getElementById("toast"); t.textContent=m; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),2600); };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ----- الروابط بحسب الصلاحية ----- */
-function linksHtml(p){
-  return p.links.map(l => {
-    if (l.access === "internal") return "";
-    if (l.access === "login" && l.href) return `<a class="${l.t==="live"?"pri":""}" href="${esc(l.href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="يحتاج تسجيل الدخول">${IC.lock}${esc(l.label||LT[l.t])}</a>`;
-    if (l.access === "restricted" || !l.href) return `<span title="يحتاج صلاحية">${IC.lock}${esc(l.label||LT[l.t])} · يحتاج صلاحية</span>`;
-    return `<a class="${l.t==="live"?"pri":""}" href="${esc(l.href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${IC[l.t]||IC.report}${esc(l.label||LT[l.t])}</a>`;
-  }).join("");
+/* ----- الروابط: لا يظهر إلا ما يعمل للزائر (عام أو بدخول)؛ ما يحتاج صلاحية أو داخلي لا يظهر ----- */
+const working = p => p.links.filter(l => l.href && (l.access === "public" || l.access === "login"));
+const linkA = (l, label, pri) => `<a class="${pri?"pri":""}" href="${esc(l.href)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"${l.access==="login"?' title="يحتاج تسجيل الدخول"':""}>${l.access==="login"?IC.lock:(IC[l.t]||IC.report)}${esc(label)}</a>`;
+// في البطاقة زران موحّدان: «افتح» إن كان للمنتج رابط يعمل، و«القصة كاملة»
+function cardLinksHtml(p){
+  const l = working(p).find(x => x.t === "live");
+  return (l ? linkA(l, "افتح", true) : "") + `<a href="#/p/${p.slug}" onclick="event.stopPropagation()">القصة كاملة</a>`;
 }
 // عنوان المنتج نفسه من رابطه live، بعلامة «عام» أو «بدخول»
 function hostHtml(p){
@@ -298,7 +295,7 @@ function cardHtml(p){
     ${hostHtml(p)}
     <p>${esc(p.summary)}</p>
     <div class="story"><div><b>التحدي</b><span>${esc(p.story.challenge)}</span></div><div><b>دوري</b><span>${esc(p.story.role)}</span></div><div><b>النتيجة</b><span>${esc(p.story.impact)}</span></div></div>
-    <div class="lk">${linksHtml(p)}<a href="#/p/${p.slug}" onclick="event.stopPropagation()">القصة كاملة</a></div>
+    <div class="lk">${cardLinksHtml(p)}</div>
   </article>`;
 }
 
@@ -332,9 +329,8 @@ function storyHtml(p){
     </div>
     <h2 style="font-size:20px;margin-bottom:12px">المراحل</h2>
     <ol class="stages in">${p.stages.map(([l,d])=>`<li>${esc(l)}<small>${esc(d)}</small></li>`).join("")}</ol>
-    <h2 style="font-size:20px;margin-bottom:10px">الروابط</h2>
-    <div class="lk" style="padding:0">${linksHtml(p)}</div>
-    <p class="legend"><i style="background:var(--green)"></i>رابط عام &nbsp; <i style="background:#fff;border:1px dashed var(--muted)"></i>يحتاج صلاحية &nbsp; الملفات الداخلية لا تظهر في هذه النسخة.</p>
+    ${working(p).length?`<h2 style="font-size:20px;margin-bottom:10px">الروابط</h2>
+    <div class="lk" style="padding:0">${working(p).map(l=>linkA(l, l.label||LT[l.t], l.t==="live")).join("")}</div>`:""}
     <div class="share"><button id="copyLink">نسخ رابط هذا المنتج</button><button id="printBtn">حفظ PDF مختصر</button><a href="mailto:?subject=${encodeURIComponent(p.name)}&body=${encodeURIComponent(location.href)}">إرسال بالبريد</a></div>
   </div>`;
 }
